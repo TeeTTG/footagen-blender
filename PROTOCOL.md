@@ -23,10 +23,10 @@ local as well.
 ## 2. Pairing (device authorization, RFC 8628)
 
 1. `POST /v1/connect/pair/start` with
-   `{ "app": "blender", "deviceName": "Blender 4.5.7 on studio-mac", "appVersion": "1.0.0", "hostVersion": "4.5.7", "platform": "macos" }`
+   `{ "app": "blender", "deviceName": "Blender 4.5.7 on studio-mac", "appVersion": "1.0.1", "hostVersion": "4.5.7", "platform": "macos", "appUrl": "https://app.footagen.ai" }`
    → `{ "userCode": "KQ4D-7ZPX", "deviceCode": "…", "verificationUri": "<app>/?connect", "verificationUriComplete": "<app>/?connect=KQ4D7ZPX", "expiresIn": 600, "interval": 5 }`.
    Limited per network (HTTP 429 `TooManyPairings`).
-   An optional `"appUrl": "<app>"` names the Footagen address the add-on uses.
+   `"appUrl": "<app>"` names the Footagen address the add-on uses (sent since add-on 1.0.1).
    The server puts the approval page on that address when it is one of the
    deployment's own addresses; without it (add-on 1.0.0) it uses
    `https://app.footagen.ai` when the deployment answers there. The server never

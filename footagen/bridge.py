@@ -141,7 +141,8 @@ def begin_connect(open_url=True):
 
     def work():
         api = discover_api(app)
-        return api, Client(api).start_pairing(info)
+        # The add-on's own address, so a local Footagen sends its own approval page (PROTOCOL.md).
+        return api, Client(api).start_pairing({**info, "appUrl": app})
 
     def done(result, error):
         if error:
@@ -251,11 +252,25 @@ def disconnect():
 
 # ---- Sending ----
 
+# Transfers go out one at a time, in the order they were sent. A send made while
+# another is still uploading waits its turn instead of being dropped.
+_upload_queue = []
+
+
 def _upload(kind, data, label):
     client = _client()
     entry = {"id": None, "kind": kind, "status": "uploading", "createdAt": time.time(), "label": label}
     state.sent.insert(0, entry)
     del state.sent[SENT_HISTORY:]
+    _upload_queue.append((client, kind, data, label, entry))
+    _next_upload()
+    return True
+
+
+def _next_upload():
+    if not _upload_queue or jobs.is_busy("send"):
+        return
+    client, kind, data, label, entry = _upload_queue.pop(0)
 
     def work():
         return client.send(kind, data)
@@ -265,11 +280,12 @@ def _upload(kind, data, label):
             if entry in state.sent:
                 state.sent.remove(entry)
             _handle_error(error, "Sending")
-            return
-        entry.update(id=result["id"], status=result.get("status", "waiting"))
-        state.info(f"{label} sent. Footagen shows it in every open tab of your account.")
+        else:
+            entry.update(id=result["id"], status=result.get("status", "waiting"))
+            state.info(f"{label} sent. Footagen shows it in every open tab of your account.")
+        _next_upload()
 
-    return jobs.run(f"send-{kind}", work, done)
+    jobs.run("send", work, done)
 
 
 def send_scene(context, mode="SCENE", include_materials=False):

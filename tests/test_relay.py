@@ -24,6 +24,41 @@ def test_pairing_gives_a_device_token_kept_outside_blender():
         assert response.status_code == 403, (path, response.status_code, response.text)
 
 
+def test_pairing_tells_footagen_which_app_to_approve_in():
+    # Without appUrl the hosted API answers with app.footagen.ai, and a local
+    # Footagen could never be paired (the add-on refuses the foreign address).
+    bridge = addon("bridge")
+    bridge.state.reset()
+    addon("auth").forget()
+    bridge.begin_connect(open_url=False)
+    assert bridge.state.pairing, bridge.state.message
+    if harness.relay is not None:
+        sent = next(p for p in harness.relay.pairings.values() if p["status"] == "pending")["info"]
+        assert sent.get("appUrl") == harness.app_url, sent
+    bridge.cancel_connect()
+
+
+def test_sends_made_while_one_is_uploading_all_arrive_in_order():
+    # A second Send to Footagen used to be dropped silently while the first was
+    # still uploading; the row then said "uploading" forever.
+    bridge = addon("bridge")
+    jobs = addon("jobs")
+    harness.connect()
+    harness.build_known_scene()
+    jobs._busy.add("send")  # the first upload is still going
+    try:
+        bridge.send_scene(bpy.context, "SCENE")
+        bridge.send_scene(bpy.context, "CAMERA")
+        assert [e["status"] for e in bridge.state.sent[:2]] == ["uploading", "uploading"]
+    finally:
+        jobs._busy.discard("send")
+    bridge._next_upload()
+    labels = [(e["label"], e["status"]) for e in bridge.state.sent[:2]]
+    assert labels == [("Camera", "waiting"), ("Scene", "waiting")], labels
+    ids = {m["id"] for m in harness.web_inbox()}
+    assert all(e["id"] in ids for e in bridge.state.sent[:2])
+
+
 def test_denied_pairing_gives_nothing():
     bridge = addon("bridge")
     bridge.state.reset()

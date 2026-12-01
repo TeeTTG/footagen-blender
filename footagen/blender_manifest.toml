@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "footagen"
-version = "1.0.0"
+version = "1.0.1"
 name = "Footagen for Blender"
 tagline = "Send scenes, cameras and frames between Blender and Footagen"
 maintainer = "Footagen <info@footagen.ai>"
