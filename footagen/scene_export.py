@@ -174,6 +174,7 @@ def export_glb(context, objects, camera_object, include_materials=False):
                 export_extras=True,
                 export_yup=True,
                 export_apply=True,
+                export_current_frame=True,  # the frame being sent, not the scene's first frame
                 export_lights=False,
                 export_animations=False,
                 export_materials="EXPORT" if include_materials else "VIEWPORT",

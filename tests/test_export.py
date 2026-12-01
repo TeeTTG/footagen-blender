@@ -167,3 +167,36 @@ def test_import_from_footagen_replaces_its_own_collection_only():
     assert target["shotId"] == "shot-4a" and target["sceneNumber"] == "3"
     # The next send goes back to the same shot.
     assert addon("scene_export").base_manifest(bpy.context)["target"]["shotId"] == "shot-4a"
+
+
+def test_scene_is_sent_as_it_is_at_the_current_frame():
+    """An animated object and its shape keys go out as they are on the frame being sent."""
+    harness.build_known_scene()
+    scene = bpy.context.scene
+    ball = bpy.data.objects["Ball"]
+    ball.animation_data_clear()
+    ball.location = (0.0, 0.0, 1.0)
+    ball.keyframe_insert("location", frame=1)
+    ball.location = (3.0, 2.0, 1.0)
+    ball.keyframe_insert("location", frame=40)
+    ball.shape_key_add(name="Basis")
+    key = ball.shape_key_add(name="Big", from_mix=False)
+    for point in key.data:
+        point.co = point.co * 2.0
+    key.value = 0.0
+    key.keyframe_insert("value", frame=1)
+    key.value = 1.0
+    key.keyframe_insert("value", frame=40)
+    scene.frame_set(40)
+    expected = world_vertices(ball)
+    try:
+        manifest, parts, _ = addon("scene_export").collect_scene(bpy.context, "SCENE")
+    finally:
+        scene.frame_set(1)
+    imported = {obj.name: obj for obj in import_glb(parts["scene.glb"]) if obj.type == "MESH"}
+    sent = next(obj for name, obj in imported.items() if name.startswith("Ball"))
+    def box(points):
+        return [min(v[i] for v in points) for i in range(3)] + [max(v[i] for v in points) for i in range(3)]
+    got, want = box(world_vertices(sent)), box(expected)
+    worst = max(abs(a - b) for a, b in zip(got, want))
+    assert worst < 0.01, (got, want)
